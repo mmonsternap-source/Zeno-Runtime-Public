@@ -1,1 +1,1 @@
-
+把私有仓库 Releases 编译出来的 zeno-runtime.aar 放到这个 app/libs/ 文件夹里即可。
