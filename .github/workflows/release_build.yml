@@ -66,6 +66,85 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Auto-Fetch Latest Zeno Runtime AAR (Public)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLIC_AAR_REPO: "mmonsternap-source/Zeno-Runtime-Public"
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, re, urllib.parse, urllib.request
+
+          class StripAuthOnCrossHostRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+                  if new_req is not None:
+                      old_host = urllib.parse.urlparse(req.full_url).netloc
+                      new_host = urllib.parse.urlparse(new_req.full_url).netloc
+                      if old_host != new_host:
+                          for k in list(new_req.headers.keys()):
+                              if k.lower() == "authorization":
+                                  del new_req.headers[k]
+                          for k in list(new_req.unredirected_hdrs.keys()):
+                              if k.lower() == "authorization":
+                                  del new_req.unredirected_hdrs[k]
+                  return new_req
+
+          opener = urllib.request.build_opener(StripAuthOnCrossHostRedirect())
+          token = os.environ.get("GH_TOKEN", "").strip()
+          repo = os.environ.get("PUBLIC_AAR_REPO", "mmonsternap-source/Zeno-Runtime-Public").strip()
+
+          existing = sorted(glob.glob("app/libs/*.aar")) or sorted(glob.glob("libs/*.aar"))
+          runtime_hits = [p for p in existing if any(k in os.path.basename(p).lower() for k in ("zero", "zeno", "runtime"))]
+          target_path = (runtime_hits[0] if runtime_hits else (existing[0] if existing else ""))
+          if not target_path:
+              for gf in ("app/build.gradle.kts", "app/build.gradle"):
+                  if os.path.exists(gf):
+                      m = re.search(r'["\'](libs/[^"\']+\.aar)["\']', open(gf, encoding="utf-8").read())
+                      if m:
+                          target_path = os.path.join("app", m.group(1))
+                          break
+
+          headers = {"Accept": "application/vnd.github+json", "User-Agent": "ZenoCloudBuilder"}
+          if token:
+              headers["Authorization"] = f"Bearer {token}"
+
+          try:
+              api_url = f"https://api.github.com/repos/{repo}/releases/latest"
+              req = urllib.request.Request(api_url, headers=headers)
+              with opener.open(req, timeout=25) as resp:
+                  rel = json.loads(resp.read().decode("utf-8"))
+              assets = rel.get("assets") or []
+              aar_asset = next((a for a in assets if str(a.get("name", "")).lower().endswith(".aar")), None)
+              if not aar_asset:
+                  raise ValueError(f"{repo} latest release has no .aar asset")
+
+              out_path = target_path or os.path.join("app/libs", aar_asset["name"])
+              os.makedirs(os.path.dirname(out_path), exist_ok=True)
+              dl_url = aar_asset["browser_download_url"]
+              dl_req = urllib.request.Request(dl_url, headers={"User-Agent": "ZenoCloudBuilder"})
+
+              tmp_path = out_path + ".tmp"
+              with opener.open(dl_req, timeout=90) as dl_resp, open(tmp_path, "wb") as out_f:
+                  while True:
+                      chunk = dl_resp.read(65536)
+                      if not chunk:
+                          break
+                      out_f.write(chunk)
+
+              with open(tmp_path, "rb") as chk_f:
+                  if chk_f.read(4) != b"PK\x03\x04":
+                      os.remove(tmp_path)
+                      raise ValueError("Downloaded file is not a valid AAR/ZIP archive")
+
+              os.replace(tmp_path, out_path)
+              size_kb = os.path.getsize(out_path) / 1024.0
+              print(f"[Auto-AAR] Synced {rel.get('name') or rel.get('tag_name')} ({aar_asset.get('name')}, {size_kb:.1f} KB) from {repo} -> {out_path}")
+          except Exception as e:
+              print(f"[Auto-AAR] WARNING: Public AAR fetch failed ({e}). Falling back to bundled AAR: {existing}")
+              if not existing:
+                  raise SystemExit("No bundled AAR found and public auto-fetch failed!")
+          PY
+
       - name: Unpack Uploaded Game Bundle
         run: |
           mkdir -p app/src/main/assets/game
