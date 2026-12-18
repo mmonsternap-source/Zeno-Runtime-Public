@@ -145,12 +145,24 @@ jobs:
                   raise SystemExit("No bundled AAR found and public auto-fetch failed!")
           PY
 
-      - name: Unpack Uploaded Game Bundle
+      - name: Unpack Uploaded Game Bundle (ZPAK v3 Zero-Plaintext Ready)
         run: |
+          rm -rf app/src/main/assets/game app/src/main/assets/game.zpak /tmp/zeno_bundle_tmp
           mkdir -p app/src/main/assets/game
           if [ -f "game_bundle.zip" ]; then
-            rm -rf app/src/main/assets/game/*
-            unzip -o game_bundle.zip -d app/src/main/assets/game
+            mkdir -p /tmp/zeno_bundle_tmp
+            unzip -o game_bundle.zip -d /tmp/zeno_bundle_tmp
+            if [ -f "/tmp/zeno_bundle_tmp/game.zpak" ]; then
+              cp /tmp/zeno_bundle_tmp/game.zpak app/src/main/assets/game.zpak
+              if [ -f "/tmp/zeno_bundle_tmp/app_icon.png" ]; then
+                cp /tmp/zeno_bundle_tmp/app_icon.png app/src/main/assets/game/app_icon.png
+              fi
+              echo "[ZPAK v3] Mounted encrypted assets/game.zpak (zero plaintext game files in APK)."
+            else
+              cp -r /tmp/zeno_bundle_tmp/. app/src/main/assets/game/
+              echo "[Legacy] Unpacked legacy game_bundle.zip into assets/game/."
+            fi
+            rm -rf /tmp/zeno_bundle_tmp
           fi
 
       - name: Patch App Name, Package, Version, Icon, Orientation & AdMob
@@ -188,6 +200,9 @@ jobs:
               cp app/src/main/assets/game/app_icon.png "app/src/main/res/$d/ic_launcher_round.png"
             done
             rm -f app/src/main/assets/game/app_icon.png
+          fi
+          if [ -f "app/src/main/assets/game.zpak" ]; then
+            rm -rf app/src/main/assets/game
           fi
 
           # 注入 AdMob 依赖与 ZenoAdMobProvider（放入 com.zero.shell 避免与 AAR 中的 ZeroAdBridge 冲突）
