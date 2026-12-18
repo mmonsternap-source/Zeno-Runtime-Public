@@ -27,7 +27,7 @@ android {
     }
 
     androidResources {
-        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~:!test_*.js:!test_*.mjs"
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~:!test_assert_define.js:!test_base_module1.mjs:!test_base_module2.mjs:!test_module_import_dynamic.js:!test_polyfill_date.js"
     }
 
     compileOptions {
@@ -46,4 +46,26 @@ dependencies {
 
     // 本地 AAR 不会传递第三方依赖，必须保留 QuickJS
     implementation("wang.harlon.quickjs:wrapper-android:3.2.3")
+}
+
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Assets")) {
+        doLast {
+            val junk = setOf(
+                "test_assert_define.js",
+                "test_base_module1.mjs",
+                "test_base_module2.mjs",
+                "test_module_import_dynamic.js",
+                "test_polyfill_date.js"
+            )
+            outputs.files.files.forEach { dir ->
+                if (dir.isDirectory) {
+                    junk.forEach { f ->
+                        val target = java.io.File(dir, f)
+                        if (target.isFile) target.delete()
+                    }
+                }
+            }
+        }
+    }
 }
