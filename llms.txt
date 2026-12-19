@@ -1,0 +1,151 @@
+# Zeno Engine — Public Scripting Specification (llms.txt)
+
+> Target runtime: Zeno Engine (2D / 2.5D / 3D mobile & Windows standalone game engine).
+> Script language: JavaScript (ES5/ES6 subset executed inside an embedded JS VM, NOT a web browser).
+
+## 1. Hard Rules (NEVER Violate)
+1. **NO Browser / DOM APIs**: Do NOT use `window`, `document`, `HTMLElement`, `Canvas`, `requestAnimationFrame`, `setTimeout`, `setInterval`, `fetch`, `localStorage`, or `THREE.*`.
+2. **NO Other Engine APIs**: Do NOT invent Unity (`Transform`, `Input.GetAxis`), Godot (`_process`, `Vector2`), or Phaser syntax.
+3. **Only Call Listed APIs**: Use ONLY the lifecycle hooks, `self` properties/methods, `Input`, `Engine`, `ZeroAds`, `console`, and `require()` documented below.
+4. **Pure Node Script Format**: Write top-level variables and lifecycle functions directly. Do NOT wrap the whole script in an IIFE or `export default` (only `scripts/*.js` modules imported via `require()` use `module.exports`).
+5. **Use `dt` for Timers**: Never use `setTimeout`. Accumulate `dt` (seconds) inside `onProcess(dt)`.
+
+## 2. Coordinates & Units
+- **2D Reference Resolution**: `1080 × 1920` (portrait default) or custom `Camera2D` size.
+- **2D Axes**: `+X` is right, `+Y` is down, `+Z` is height/elevation in 2.5D/3D.
+- **Angles**: `self.rotation` and `self.tiltX` are in **degrees** (`0–360`).
+- **Delta Time**: `dt` in `onProcess(dt)` is in **seconds** (e.g. `0.016`).
+- **Stick / Movement Input**: `Input.moveX` (`-1` left, `+1` right), `Input.moveY` (`-1` up, `+1` down).
+
+## 3. Lifecycle Hooks (Define Directly in Node Script)
+- `function onReady()` — Called once when the scene starts or node spawns.
+- `function onProcess(dt)` — Called every frame. `dt` is elapsed seconds.
+- `function onCollision(other)` — Called on solid collision with another node.
+- `function onTriggerEnter(other)` — Called when entering a trigger collider.
+- `function onHit(other)` — Called when this node's hitbox strikes a hurtbox.
+- `function onHurt(attacker, damage, knockX, knockY)` — Called when this node's hurtbox is hit.
+- `function onInput(ev)` — Touch/pointer event: `{ type, screenX, screenY, worldX, worldY }`.
+- `function onAnimFinished(clipName)` — Called when a non-looping animation ends.
+- `function onFrameEvent(eventName)` — Called on animation keyframe events.
+
+## 4. `self` (Current Node) Properties & Methods
+### Properties
+- Identity (read-only): `name`, `sceneGroup`, `isGrounded`, `currentClip`
+- Identity (writable): `tag`, `persistent`, `visible`
+- Transform: `x`, `y`, `z`, `vx`, `vy`, `vz`, `width`, `height`, `rotation` (deg), `tiltX` (deg), `scaleX`, `scaleY`, `parallaxX`, `parallaxY`
+- Visuals & Lights: `r`, `g`, `b`, `a` (0..1), `text`, `atlas`, `atlasFrame`, `normalMap`, `normalStrength`, `specular`, `lightRadius`, `lightIntensity`
+- UI 9-Slice & Clip: `sliceLeft`, `sliceRight`, `sliceTop`, `sliceBottom`, `clipChildren`, `clipX`, `clipY`, `clipW`, `clipH`
+- Physics & Combat: `bodyMode` (`"kinematic"` | `"dynamic"` | `"static"` | `"capsule3d"`), `slopeType`, `colOffsetX`, `colOffsetY`, `colWidth`, `colHeight`, `colLayer`, `colMask`, `gravity`, `fallMultiplier`, `maxJumps`, `isHitbox`, `isHurtbox`, `damage`, `invulnTimer`
+
+### Methods on `self` (or any node returned by `Engine.findNode` / `Engine.spawn`)
+- Physics: `self.jump(force)`, `self.dropThrough(duration)`, `self.bounce(vx, vy)`
+  (For kinematic/dynamic sliding movement, call `Engine.moveAndSlide(self, dt)`.)
+- Animation: `self.play(clipName, force)`, `self.playAnim(startFrame, endFrame, fps, loop)`, `self.stopAnim()`, `self.setAnimFloat(key, val)`, `self.setAnimBool(key, val)`, `self.triggerAnim(key)`, `self.setAnimSpeed(speed)`, `self.getAnimState()`, `self.isAnimCancelable()`
+- Visual FX: `self.flash(duration)`, `self.emitBurst(count)`, `self.setNormalMap(path, strength, specular)`, `self.setAtlas(atlasName, frameName)`, `self.setNineSlice(l, r, t, b)`, `self.setClipRect(x, y, w, h)`
+- Cloth / Skinning: `self.createSkinnedMesh(cols, rows)`, `self.bindBones(boneNames, smooth)`, `self.setMeshWave(ax, ay, freq, speed)`, `self.removeSkinnedMesh()`, `self.attachCloth(cfg)`
+
+## 5. `Input` Global API
+- Touch / Pointer: `Input.isTouching`, `Input.touchCount`, `Input.touchX` (`screenX`), `Input.touchY` (`screenY`), `Input.worldX`, `Input.worldY`
+- Actions: `Input.isActionPressed(act)`, `Input.isActionJustPressed(act)`, `Input.isActionJustReleased(act)`, `Input.getAxis(negAct, posAct)`, `Input.bindAction(act, keysArray)`, `Input.setVirtualAction(act, pressed)`, `Input.bindTouchZone(act, x, y, w, h)`, `Input.clearTouchZones()`
+  - Built-in action names: `"move_left"`, `"move_right"`, `"move_up"`, `"move_down"`, `"jump"`, `"attack"`, `"dodge"`, `"dash"`, `"skill1"`, `"skill2"`, `"interact"`, `"aim"`, `"fire"`, `"pause"`
+- Analog Sticks & Gamepad: `Input.gamepadConnected`, `Input.gamepadName`, `Input.moveX`, `Input.moveY`, `Input.lookX`, `Input.lookY`, `Input.l2` (`leftTrigger`), `Input.r2` (`rightTrigger`), `Input.getLeftStick()`, `Input.getRightStick()`, `Input.getTriggers()`, `Input.getGamepadState()`, `Input.setDeadzone(dz)`
+
+## 6. `Engine` Global API
+### Nodes, Spawning & Events
+- `Engine.findNode(name)` / `Engine.findNodesByTag(tag)`
+- `Engine.spawn(cfgObj, parentName)` / `Engine.instantiate(sceneName, x, y, z)` / `Engine.destroy(node)`
+- `Engine.moveAndSlide(node, dt)` / `Engine.distance(nodeA, nodeB)` / `Engine.angleTo(nodeA, nodeB)`
+- `Engine.raycast(x1, y1, x2, y2, tag, mask)` -> `{ hit, x, y, distance, node }`
+- `Engine.on(eventName, fn)` / `Engine.emit(eventName, data)`
+- `Engine.tween(node, propName, targetVal, duration, ease)`
+
+### Camera, Lighting & PostFX
+- `Engine.setCameraMode(mode)` (`"2D"`, `"2.5D"`, `"TPP"`, `"FPP"`)
+- `Engine.setCameraTarget(node)`, `Engine.setCameraTilt(pitch, dist, fov)`, `Engine.setCameraDeadzone(x, y)`, `Engine.setCameraLookAhead(x, y)`, `Engine.setCameraBounds(left, top, right, bottom)`, `Engine.clearCameraBounds()`, `Engine.getCamera()`
+- `Engine.shake(intensity, duration)`, `Engine.hitstop(duration)`, `Engine.setTimeScale(scale)`
+- `Engine.setAmbientLight(r, g, b)`, `Engine.setSdfShadow(enabled, softness, minAmb)`, `Engine.setGI(cfgObj)`, `Engine.setPostFX(cfgObj)`, `Engine.setFade(targetAlpha, duration)`
+
+### Touch HUD (Joystick, Buttons, Bars)
+- `Engine.setupJoystick({ enabled: true, x: 0.18, y: 0.82, radius: 110, floating: true })`
+- `Engine.getJoystick()` -> `{ x, y, active, mag, angle }`
+- `Engine.addHudButton({ id: "atk", label: "ATK", x: 0.85, y: 0.82, radius: 56 })`
+- `Engine.removeHudButton(id)`, `Engine.isHudButtonDown(id)`, `Engine.isHudButtonJustPressed(id)`, `Engine.startButtonCooldown(id, sec)`, `Engine.getButtonCooldown(id)`
+- `Engine.setHudBar({ id: "hp", x: 0.05, y: 0.06, w: 0.35, h: 0.025, value: 80, max: 100 })`, `Engine.removeHudBar(id)`, `Engine.clearTouchHud()`
+
+### Audio, Haptics & VFX
+- `Engine.playBGM(file, loop, vol)`, `Engine.crossfadeBGM(file, dur, loop, vol)`, `Engine.stopBGM(fadeSec)`
+- `Engine.playSFX(file, vol, pitchMin, pitchMax)`, `Engine.playSpatialSFX(file, x, y, maxDist, vol, pitch)`, `Engine.playTone(freq, dur)`
+- `Engine.setVolume(channel, vol)`, `Engine.getVolume(channel)`, `Engine.vibrate(style, durationMs)`
+- `Engine.attachTrail({ id, node, width, life, r, g, b, a, additive })`, `Engine.setTrailEnabled(id, en)`, `Engine.removeTrail(id)`
+- `Engine.spawnAfterimage(node, cfg)`, `Engine.setAutoAfterimage(node, cfg)`, `Engine.spawnFloatingText(x, y, text, { crit, r, g, b })`
+- `Engine.createWater(cfg)`, `Engine.addRipple(x, y, radius, strength, dur)`, `Engine.createGrass(cfg)`, `Engine.setWeather(cfg)`, `Engine.triggerLightning()`
+
+### Scenes, Data, Flags & Save
+- `Engine.loadScene(sceneName)`, `Engine.fadeToScene(sceneName, dur)`, `Engine.preloadScene(sceneName)`, `Engine.loadSceneAdditive(sceneName, ox, oy)`, `Engine.unloadScene(sceneName)`
+- `Engine.setGlobal(key, val)`, `Engine.getGlobal(key, def)` (RAM across scenes)
+- `Engine.saveDisk(slot, dataObj)`, `Engine.loadDisk(slot)`, `Engine.deleteDisk(slot)` (persistent storage)
+- `Engine.setFlag(k, v)`, `Engine.getFlag(k, def)`, `Engine.hasFlag(k)`, `Engine.saveWorldFlags(slot)`, `Engine.loadWorldFlags(slot)`
+- `Engine.loadTable("items.json")` (reads `data/items.json`), `require("utils.js")` (loads `scripts/utils.js`)
+- `Engine.setLanguage(lang)`, `Engine.getLanguage()`, `Engine.setI18nDict(lang, obj)`, `Engine.t(key, fallback)`
+
+### AI Navigation, Stealth & 3D Tactical Combat
+- `Engine.bakeNavGrid(cellSize, pad, mask)`, `Engine.findPath(x1, y1, x2, y2, allowDiag)`, `Engine.isWalkable(x, y)`
+- `Engine.canSee(viewer, target, range, fovDeg, facingDeg, wallMask)`, `Engine.emitSound(x, y, radius, tag, sourceName, dur)`, `Engine.hearSounds(x, y, hearingMul, filterTag)`
+- `Engine.createGuard(cfg)`, `Engine.getGuardState(id)`, `Engine.removeGuard(id)`
+- 3D OTS / Bone Raycast / 3D Stealth: `Engine.setOtsAim(aiming, opt)`, `Engine.toggleOtsShoulder()`, `Engine.setTacticalStance("stand"|"crouch"|"prone")`, `Engine.getTacticalCameraState()`, `Engine.getAimRay3D()`, `Engine.raycastCrosshairBone3D(maxDist, ignoreNode, tagFilter)`, `Engine.evalStealth3D(viewer, target, maxRange, fovDeg, stance)`
+
+### PC Standalone & Steam (Windows Export — Safe to Guard with `if (Engine.setCursorMode)`)
+- Cursor: `Engine.setCursorMode("auto"|"normal"|"hidden"|"locked")`, `Engine.getCursorMode()`, `Engine.isCursorVisible()`, `Engine.setCursorAutoHide(seconds)`
+- Steam: `Engine.steamUnlockAchievement(id)`, `Engine.steamHasAchievement(id)`, `Engine.steamSetStatInt(k, v)`, `Engine.steamStoreStats()`, `Engine.steamShowOverlay(dlg)`
+
+### Mobile Ads (Optional)
+- `ZeroAds.isReady("reward"|"interstitial")`, `ZeroAds.showReward(function(ok){})`, `ZeroAds.showInterstitial(function(ok){})`
+
+## 7. Quick Gold Examples
+
+### Example A: 2D / 2.5D Player Movement with Joystick & Action Button
+```javascript
+var speed = 340;
+var jumpForce = 760;
+
+function onReady() {
+  Engine.setupJoystick({ enabled: true, x: 0.16, y: 0.82, radius: 110, floating: true });
+  Engine.addHudButton({ id: "jump", label: "JUMP", x: 0.86, y: 0.82, radius: 58 });
+  Engine.setCameraTarget(self);
+}
+
+function onProcess(dt) {
+  var joy = Engine.getJoystick();
+  var mx = joy.active ? joy.x : Input.moveX;
+  self.vx = mx * speed;
+  if (mx > 0.1) self.scaleX = Math.abs(self.scaleX);
+  else if (mx < -0.1) self.scaleX = -Math.abs(self.scaleX);
+
+  if (Engine.isHudButtonJustPressed("jump") || Input.isActionJustPressed("jump")) {
+    self.jump(jumpForce);
+  }
+  Engine.moveAndSlide(self, dt);
+}
+```
+
+### Example B: 2.5D SpriteStack2D Auto-Rotate + Touch Drag
+```javascript
+var autoSpeed = 80;
+var dragging = false;
+var lastX = 0;
+
+function onReady() {
+  self.rotation = 0;
+}
+
+function onProcess(dt) {
+  if (Input.isTouching) {
+    if (dragging) self.rotation = (self.rotation + (Input.touchX - lastX) * 0.45) % 360;
+    lastX = Input.touchX;
+    dragging = true;
+  } else {
+    dragging = false;
+    self.rotation = (self.rotation + autoSpeed * dt) % 360;
+  }
+}
+```
