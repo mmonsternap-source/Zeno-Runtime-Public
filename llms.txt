@@ -1,4 +1,4 @@
-# Zeno Engine — Public Scripting Specification (llms.txt)
+# Zeno Engine — Public Scripting & Scene Specification (llms.txt v3.0)
 
 > Target runtime: Zeno Engine (2D / 2.5D / 3D mobile & Windows standalone game engine).
 > Script language: JavaScript (ES5/ES6 subset executed inside an embedded JS VM, NOT a web browser).
@@ -9,108 +9,247 @@
 3. **Only Call Listed APIs**: Use ONLY the lifecycle hooks, `self` properties/methods, `Input`, `Engine`, `ZeroAds`, `console`, and `require()` documented below.
 4. **Pure Node Script Format**: Write top-level variables and lifecycle functions directly. Do NOT wrap the whole script in an IIFE or `export default` (only `scripts/*.js` modules imported via `require()` use `module.exports`).
 5. **Use `dt` for Timers**: Never use `setTimeout`. Accumulate `dt` (seconds) inside `onProcess(dt)`.
+6. **Respect Real 3D Dimensions & Clean Scene Architecture**:
+   - On `Mesh3D` and `Box3D`, **ALWAYS set `boxDepth` (Z height/thickness)** in `main.scene` or `Engine.spawn(...)` — omitting it defaults to `120`, causing oversized overlapping blocks.
+   - Build clean multi-node scenes (separate Player, Enemy, Landmark, Light, and VFX nodes with dedicated scripts or `main.scene` JSON) rather than cramming an entire game into an unrelated floor or environment node.
+   - Use `Mesh3D` built-in `meshKind` primitives, imported 3D models (`modelFile`), or `voxelData` instead of stacking flat squares.
+7. **Watch Parameter Units & Color Formats (Common Traps)**:
+   - `Engine.setHudBar({ x, y, w, h, color, label, value, max })`: `x`, `y`, `w` are **normalized `0..1`**, while `h` is in **PIXELS** (e.g. `28`, NOT `0.025`!), and `color` is a **hex string** (`"#22C55E"`).
+   - `Engine.spawnFloatingText(x, y, text, { color, scale, crit, duration })`: `color` is a **hex string** (`"#FACC15"`), NOT `r/g/b`.
+   - `Engine.spawnAfterimage(node, { duration, r, g, b, a })`: uses **`duration`** (NOT `life`).
+   - `Engine.createWater({ x, y, z, width, height, r, g, b, a, reflect })`: uses **float `r, g, b, a` (`0..1`)**, NOT hex `color`.
+   - `onInput(ev)`: exact `ev.type` values are **`"down"`**, **`"move"`**, **`"up"`** (NOT `"touchstart"` / `"began"`).
 
 ## 2. Coordinates & Units
-- **2D Reference Resolution**: `1080 × 1920` (portrait default) or custom `Camera2D` size.
-- **2D Axes**: `+X` is right, `+Y` is down, `+Z` is height/elevation in 2.5D/3D.
-- **Angles**: `self.rotation` and `self.tiltX` are in **degrees** (`0–360`).
+- **Reference Resolution**: `1080 × 1920` (portrait default) or custom `Camera2D` size.
+- **Axes**: `+X` is right, `+Y` is down (2D) / south (3D ground plane), `+Z` is **elevation / height upward** in 2.5D/3D.
+- **3D Origin Convention**:
+  - `Box3D`: **bottom-origin** (`z` sits at the bottom face, extruded upward by `boxDepth`). Best for floors, walls, platforms, and bump-mapped buildings.
+  - `Mesh3D`: **center-origin** (`z` is the geometric center). Best for characters, models, spheres, cylinders, cones, ramps, vehicles, and airborne objects.
+- **Angles**: `rotation` (Z yaw), `rotX`, `rotY`, and `tiltX` are in **degrees** (`0–360`).
 - **Delta Time**: `dt` in `onProcess(dt)` is in **seconds** (e.g. `0.016`).
 - **Stick / Movement Input**: `Input.moveX` (`-1` left, `+1` right), `Input.moveY` (`-1` up, `+1` down).
 
-## 3. Lifecycle Hooks (Define Directly in Node Script)
+## 3. Public Scene JSON Format (`main.scene`), `env` & `nodeType` Reference
+```json
+{
+  "camera": { "mode": "TPP", "pitch": 28, "distance": 420 },
+  "env": {
+    "skyMode": "sunset",
+    "qualityPreset3D": "high",
+    "ambientColor": "#94a3b8",
+    "fogEnabled": true,
+    "fogColor": "#6b5b6e",
+    "fogStart": 450,
+    "fogEnd": 2400,
+    "fogMax": 0.85,
+    "shadow3D": true,
+    "bloom3D": true,
+    "bloomStrength": 0.65,
+    "ssao3D": true,
+    "ssr3D": false,
+    "godRays3D": true,
+    "fxaa3D": true,
+    "acesToneMap": true
+  },
+  "nodes": [
+    {
+      "name": "PlayerUnit",
+      "nodeType": "Mesh3D",
+      "meshKind": "box",
+      "tag": "player",
+      "parent": "",
+      "layer": "World",
+      "x": 540, "y": 960, "z": 100,
+      "width": 48, "height": 48, "boxDepth": 80,
+      "rotation": 0, "rotX": 0, "rotY": 0,
+      "scaleX": 1, "scaleY": 1, "scaleZ": 1,
+      "r": 0.2, "g": 0.5, "b": 0.9, "a": 1.0,
+      "metallicOverride": 0.65, "roughnessOverride": 0.35, "clearcoat": 0.3,
+      "rimGlow": 0.6, "rimGlowColor": "#44ccff",
+      "shadowCaster": true,
+      "collider": true, "bodyMode": "capsule3d",
+      "script": "", "scriptFile": ""
+    }
+  ]
+}
+```
+### `env` Supported Public Keys & Presets
+- **Skybox (`skyMode`)**: `"none"`, `"day"` (`"day_clouds"`, `"sunny"`), `"cyber"` (`"cyber_sunset"`, `"neon"`), `"fog"` (`"silent_fog"`, `"mist"`), `"wasteland"` (`"dusk"`, `"sunset"`), `"horror"` (`"blood_moon"`, `"dark"`), `"eclipse"` (`"solar_eclipse"`, `"corona"`).
+- **Quality (`qualityPreset3D`)**: `"low"`, `"medium"`, `"high"`, `"ultra"`.
+- **Lighting & Fog**: `ambientColor` (`"#RRGGBB"`), `ambientR/G/B`, `fogEnabled`, `fogColor`, `fogStart`, `fogEnd`, `fogMax`, `nearFadeStart`, `nearFadeEnd`, `shadow3D`, `envHdr`, `bakedProbes3D`, `physics3D`.
+- **PostFX**: `bloom`, `bloom3D`, `bloomStrength`, `ssao3D`, `ssr3D`, `ssgi3D`, `godRays3D`, `dof`, `dof3D`, `dofBand`, `dofFocusY`, `fxaa3D`, `acesToneMap`, `vignette`, `chromatic`, `cinemaGrade`, `postFilter3D`.
+
+### Supported Public `nodeType` Values & 3D Presets
+- **2D / UI**: `Sprite2D`, `Label2D`, `TileMap`, `ParticleEmitter`, `PointLight`, `Camera2D`, `Water2D`, `Grass2D`
+- **2.5D Voxel**: `SpriteStack2D` (`texture`, `normalMap`, `stackLayers`: `1–128`, `stackSpacing`: `0.5–64`)
+- **3D Nodes**:
+  - `Mesh3D`:
+    - Built-in `meshKind`: `"box"`, `"plane"`, `"water"`, `"sphere"`, `"cylinder"`, `"cone"`, `"ramp"`, `"cloth"`, `"flag"`, `"shard"`, `"waterfall"`, `"terrain"`.
+    - Models & Voxels: `modelFile` (`.glb`/`.gltf`/`.obj`), `voxelData`, `parent`, `attachBone`, `lookAtTarget`, `springBones`, `destructible`, `instanceGroup`, `procAnim`, `aiSoul`.
+    - Transform & PBR: `boxDepth` (`depth`), `rotX`, `rotY`, `scaleZ`, `metallicOverride`, `roughnessOverride`, `clearcoat`, `clearcoatRoughness`, `rimGlow`, `rimGlowColor`, `dissolve`, `uvTileX`, `uvTileY`, `uvScrollX`, `uvScrollY`, `lightmapTex`, `lightmapIntensity`, `shadowCaster`.
+  - `Box3D`: Bottom-origin bump box (`boxDepth`, `parallaxScale`: `0–0.15`, `uvTileX`, `uvTileY`, `texture`, `normalMap`).
+  - `Terrain3D`: Procedural/heightmap 3D terrain (`terrainSeed`, `terrainAmp`, `terrainFreq`, `terrainMap`, `terrainSplatTex`, `terrainSplatTile`).
+  - `Particle3D`: GPU 3D emitter. `particlePreset`: `"fire"`, `"sparks"`, `"smoke"`, `"magic"`, `"snow"`, `"rain"`, `"slash"`, `"blood"`, `"debris"`, `"leaves"`, `"shells"`. Fields: `emitRate`, `particleLife`, `particleSpeed`, `particleSize`, `particleGravity`, `particleStretch`, `particleTurbulence`, `particleAdditive`.
+  - `FogVolume3D`: Local volumetric fog box (`width`, `height`, `boxDepth`, `r`, `g`, `b`, `a`).
+  - `Decal3D`: Projected 3D decal. `decalPreset`: `"palm"`, `"crack"`, `"blood"`, `"rune"`.
+  - `Trail3D`: 3D motion ribbon (`trailWidth`: `4–180`, `trailLife`: `0.08–2.5`).
+  - `Foliage3D`: GPU instanced foliage (`foliageCount`: `16–2048`, `foliageKind`: `"grass"`, `"bamboo"`, `"flower"`, `"reed"`).
+  - `Audio3D`: Spatial 3D sound (`audio3DFile`, `audio3DRange`, `audio3DVolume`, `audio3DLoop`).
+  - `Camera3D`: 3D camera (`camMode`: `"FIXED"`/`"TPP"`/`"FPP"`/`"2.5D"`, `camFov`, `camDistance`, `camTarget`, `camActive`).
+  - `CameraTrack3D`: Cinematic rail (`trackPoints`, `trackDuration`, `trackLoop`, `trackAutoPlay`).
+
+## 4. Lifecycle Hooks (Define Directly in Node Script)
 - `function onReady()` — Called once when the scene starts or node spawns.
 - `function onProcess(dt)` — Called every frame. `dt` is elapsed seconds.
 - `function onCollision(other)` — Called on solid collision with another node.
 - `function onTriggerEnter(other)` — Called when entering a trigger collider.
 - `function onHit(other)` — Called when this node's hitbox strikes a hurtbox.
 - `function onHurt(attacker, damage, knockX, knockY)` — Called when this node's hurtbox is hit.
-- `function onInput(ev)` — Touch/pointer event: `{ type, screenX, screenY, worldX, worldY }`.
+- `function onInput(ev)` — Touch/pointer event: `{ type: "down"|"move"|"up", screenX, screenY, worldX, worldY }`.
 - `function onAnimFinished(clipName)` — Called when a non-looping animation ends.
 - `function onFrameEvent(eventName)` — Called on animation keyframe events.
 
-## 4. `self` (Current Node) Properties & Methods
-### Properties
+## 5. `self` (Current Node) Properties & Methods
+### Runtime Bridged Properties
 - Identity (read-only): `name`, `sceneGroup`, `isGrounded`, `currentClip`
-- Identity (writable): `tag`, `persistent`, `visible`
+- Identity (writable): `nodeType`, `tag`, `persistent`, `visible`
 - Transform: `x`, `y`, `z`, `vx`, `vy`, `vz`, `width`, `height`, `rotation` (deg), `tiltX` (deg), `scaleX`, `scaleY`, `parallaxX`, `parallaxY`
-- Visuals & Lights: `r`, `g`, `b`, `a` (0..1), `text`, `atlas`, `atlasFrame`, `normalMap`, `normalStrength`, `specular`, `lightRadius`, `lightIntensity`
+- 2.5D / 3D Surface & Depth: `boxDepth` (`depth`), `parallaxScale` (`parallax`), `uvTileX`, `uvTileY`, `stackLayers`, `stackSpacing`, `shadowCaster`
+- Visuals & Lights: `r`, `g`, `b`, `a` (`0..1`), `text`, `texture`, `atlas`, `atlasFrame`, `normalMap`, `normalStrength`, `specular`, `lightRadius`, `lightIntensity`
 - UI 9-Slice & Clip: `sliceLeft`, `sliceRight`, `sliceTop`, `sliceBottom`, `clipChildren`, `clipX`, `clipY`, `clipW`, `clipH`
 - Physics & Combat: `bodyMode` (`"kinematic"` | `"dynamic"` | `"static"` | `"capsule3d"`), `slopeType`, `colOffsetX`, `colOffsetY`, `colWidth`, `colHeight`, `colLayer`, `colMask`, `gravity`, `fallMultiplier`, `maxJumps`, `isHitbox`, `isHurtbox`, `damage`, `invulnTimer`
+- *Note*: `rotX`, `rotY`, `dissolve`, `morphWeight0`, `morphWeight1` can be configured in `main.scene` / `Engine.spawn` and animated smoothly via `Engine.tween(node, prop, targetVal, dur, ease)`.
 
 ### Methods on `self` (or any node returned by `Engine.findNode` / `Engine.spawn`)
-- Physics: `self.jump(force)`, `self.dropThrough(duration)`, `self.bounce(vx, vy)`
-  (For kinematic/dynamic sliding movement, call `Engine.moveAndSlide(self, dt)`.)
-- Animation: `self.play(clipName, force)`, `self.playAnim(startFrame, endFrame, fps, loop)`, `self.stopAnim()`, `self.setAnimFloat(key, val)`, `self.setAnimBool(key, val)`, `self.triggerAnim(key)`, `self.setAnimSpeed(speed)`, `self.getAnimState()`, `self.isAnimCancelable()`
+- Physics: `self.jump(force)`, `self.dropThrough(duration)`, `self.bounce(vx, vy)` (call `Engine.moveAndSlide(self, dt)` for sliding movement)
+- Animation: `self.play(clipName, force)`, `self.playAnim(startFrame, endFrame, fps, loop)`, `self.stopAnim()`, `self.setAnimFloat(key, val)`, `self.setAnimBool(key, val)`, `self.triggerAnim(key)`, `self.setAnimSpeed(speed)`, `self.getAnimState()`, `self.isAnimCancelable()`, `self.addAnimTransition(from, to, param, op, val, exitTime, hasExit, priority)`, `self.registerProClip(clipObj)`
 - Visual FX: `self.flash(duration)`, `self.emitBurst(count)`, `self.setNormalMap(path, strength, specular)`, `self.setAtlas(atlasName, frameName)`, `self.setNineSlice(l, r, t, b)`, `self.setClipRect(x, y, w, h)`
 - Cloth / Skinning: `self.createSkinnedMesh(cols, rows)`, `self.bindBones(boneNames, smooth)`, `self.setMeshWave(ax, ay, freq, speed)`, `self.removeSkinnedMesh()`, `self.attachCloth(cfg)`
 
-## 5. `Input` Global API
+## 6. `Input` Global API
 - Touch / Pointer: `Input.isTouching`, `Input.touchCount`, `Input.touchX` (`screenX`), `Input.touchY` (`screenY`), `Input.worldX`, `Input.worldY`
 - Actions: `Input.isActionPressed(act)`, `Input.isActionJustPressed(act)`, `Input.isActionJustReleased(act)`, `Input.getAxis(negAct, posAct)`, `Input.bindAction(act, keysArray)`, `Input.setVirtualAction(act, pressed)`, `Input.bindTouchZone(act, x, y, w, h)`, `Input.clearTouchZones()`
   - Built-in action names: `"move_left"`, `"move_right"`, `"move_up"`, `"move_down"`, `"jump"`, `"attack"`, `"dodge"`, `"dash"`, `"skill1"`, `"skill2"`, `"interact"`, `"aim"`, `"fire"`, `"pause"`
-- Analog Sticks & Gamepad: `Input.gamepadConnected`, `Input.gamepadName`, `Input.moveX`, `Input.moveY`, `Input.lookX`, `Input.lookY`, `Input.l2` (`leftTrigger`), `Input.r2` (`rightTrigger`), `Input.getLeftStick()`, `Input.getRightStick()`, `Input.getTriggers()`, `Input.getGamepadState()`, `Input.setDeadzone(dz)`
+- Analog Sticks & Gamepad: `Input.gamepadConnected`, `Input.gamepadName`, `Input.moveX`, `Input.moveY`, `Input.lookX`, `Input.lookY`, `Input.l2` (`leftTrigger`), `Input.r2` (`rightTrigger`), `Input.getLeftStick()`, `Input.getRightStick()`, `Input.getTriggers()`, `Input.getGamepadState()`, `Input.setDeadzone(dz)`, `Input.getDeadzone()`
 
-## 6. `Engine` Global API
-### Nodes, Spawning & Events
+## 7. `Engine` Global API (With Exact Verified Config Schemas)
+### Nodes, 3D Primitives, Spawning, Tween & Events
 - `Engine.findNode(name)` / `Engine.findNodesByTag(tag)`
-- `Engine.spawn(cfgObj, parentName)` / `Engine.instantiate(sceneName, x, y, z)` / `Engine.destroy(node)`
+- `Engine.spawn(cfgObj, parentName)` — Accepts all scene node JSON fields (`nodeType`, `meshKind`, `modelFile`, `boxDepth`, `rotX`, `rotY`, `scaleZ`, PBR overrides, `parent`, etc.)
+- `Engine.instantiate(sceneName, x, y, z)` / `Engine.destroy(node)`
+- `Engine.setBox3D(node, { boxDepth, parallaxScale, uvTileX, uvTileY })`
 - `Engine.moveAndSlide(node, dt)` / `Engine.distance(nodeA, nodeB)` / `Engine.angleTo(nodeA, nodeB)`
 - `Engine.raycast(x1, y1, x2, y2, tag, mask)` -> `{ hit, x, y, distance, node }`
 - `Engine.on(eventName, fn)` / `Engine.emit(eventName, data)`
-- `Engine.tween(node, propName, targetVal, duration, ease)`
+- `Engine.tween(node, prop, targetVal, durSec, ease)`
+  - `prop`: `"x"`, `"y"`, `"z"`, `"scaleX"`, `"scaleY"`, `"rotation"`, `"tiltX"`, `"rotX"`, `"rotY"`, `"a"`, `"lightIntensity"`, `"camZoom"`, `"camFov"`, `"morphWeight0"`, `"morphWeight1"`, `"dissolve"`
+  - `ease`: `"linear"`, `"easeOut"`, `"easeInOut"`
+- `Engine.drawInstanced(tex, x, y, w, h, rot, r, g, b, a, additive, z)`
 
-### Camera, Lighting & PostFX
-- `Engine.setCameraMode(mode)` (`"2D"`, `"2.5D"`, `"TPP"`, `"FPP"`)
+### Camera, Lighting, Atmosphere, Probes & PostFX
+- `Engine.setCameraMode("2D" | "2.5D" | "TPP" | "FPP")`
 - `Engine.setCameraTarget(node)`, `Engine.setCameraTilt(pitch, dist, fov)`, `Engine.setCameraDeadzone(x, y)`, `Engine.setCameraLookAhead(x, y)`, `Engine.setCameraBounds(left, top, right, bottom)`, `Engine.clearCameraBounds()`, `Engine.getCamera()`
 - `Engine.shake(intensity, duration)`, `Engine.hitstop(duration)`, `Engine.setTimeScale(scale)`
-- `Engine.setAmbientLight(r, g, b)`, `Engine.setSdfShadow(enabled, softness, minAmb)`, `Engine.setGI(cfgObj)`, `Engine.setPostFX(cfgObj)`, `Engine.setFade(targetAlpha, duration)`
+- `Engine.setAmbientLight(r, g, b)`, `Engine.setSdfShadow(enabled, softness, minAmb)`
+- `Engine.setGI({ enabled, intensity, radius, ao, saturation, threshold })`
+- `Engine.setPostFX({ enabled, bloom, vignette, chromatic, fade })`, `Engine.setFade(targetAlpha, duration)`
+- `Engine.transitionAtmosphere(preset, durationSec)` — Presets: `"clear_day"`, `"golden_sunset"`, `"cyber_rain"`, `"blood_storm"`, `"alpine_fog"`
+- `Engine.addProbeVolume({ id, preset, x, y, z, width, height, depth, blendDist, priority, intensity, skyR, skyG, skyB, groundR, groundG, groundB, reflR, reflG, reflB })` — Presets: `"dark_cave"`, `"cyber_interior"`, `"golden_temple"`, `"neon_alley"`
+- `Engine.removeProbeVolume(id)`, `Engine.clearProbeVolumes()`, `Engine.getActiveProbeState()`
+- `Engine.setQualityPreset("low" | "medium" | "high" | "ultra")`, `Engine.setAdaptiveDRS(enabled, targetFps)`, `Engine.getStats()`
 
 ### Touch HUD (Joystick, Buttons, Bars)
-- `Engine.setupJoystick({ enabled: true, x: 0.18, y: 0.82, radius: 110, floating: true })`
+- `Engine.setupJoystick({ enabled: true, x: 0.18, y: 0.84, radius: 115, floating: true })`
 - `Engine.getJoystick()` -> `{ x, y, active, mag, angle }`
-- `Engine.addHudButton({ id: "atk", label: "ATK", x: 0.85, y: 0.82, radius: 56 })`
+- `Engine.addHudButton({ id: "atk", label: "ATK", x: 0.85, y: 0.84, radius: 72, color: "#EF4444", action: "attack", cooldown: 0 })`
 - `Engine.removeHudButton(id)`, `Engine.isHudButtonDown(id)`, `Engine.isHudButtonJustPressed(id)`, `Engine.startButtonCooldown(id, sec)`, `Engine.getButtonCooldown(id)`
-- `Engine.setHudBar({ id: "hp", x: 0.05, y: 0.06, w: 0.35, h: 0.025, value: 80, max: 100 })`, `Engine.removeHudBar(id)`, `Engine.clearTouchHud()`
+- `Engine.setHudBar({ id: "hp", label: "HP", value: 80, max: 100, x: 0.04, y: 0.08, w: 0.40, h: 28, color: "#22C55E" })` (`h` is in **pixels**, `color` is hex!)
+- `Engine.removeHudBar(id)`, `Engine.clearTouchHud()`
 
-### Audio, Haptics & VFX
+### Audio, Reverb, Haptics, VFX, Water, Grass, Weather & Cloth/IK
 - `Engine.playBGM(file, loop, vol)`, `Engine.crossfadeBGM(file, dur, loop, vol)`, `Engine.stopBGM(fadeSec)`
 - `Engine.playSFX(file, vol, pitchMin, pitchMax)`, `Engine.playSpatialSFX(file, x, y, maxDist, vol, pitch)`, `Engine.playTone(freq, dur)`
-- `Engine.setVolume(channel, vol)`, `Engine.getVolume(channel)`, `Engine.vibrate(style, durationMs)`
-- `Engine.attachTrail({ id, node, width, life, r, g, b, a, additive })`, `Engine.setTrailEnabled(id, en)`, `Engine.removeTrail(id)`
-- `Engine.spawnAfterimage(node, cfg)`, `Engine.setAutoAfterimage(node, cfg)`, `Engine.spawnFloatingText(x, y, text, { crit, r, g, b })`
-- `Engine.createWater(cfg)`, `Engine.addRipple(x, y, radius, strength, dur)`, `Engine.createGrass(cfg)`, `Engine.setWeather(cfg)`, `Engine.triggerLightning()`
+- `Engine.setVolume(channel, vol)`, `Engine.getVolume(channel)`
+- `Engine.vibrate(style, durationMs)` — `style`: `"light"`, `"medium"`, `"heavy"`, `"explosion"`
+- `Engine.addReverbZone({ id, preset, x, y, z, width, height, depth, blendDist, priority, wetMix, decaySec, lowPass, volumeMul, pitchMul })` — Presets: `"outdoor"`, `"indoor"`, `"hall"`, `"cave"`, `"underwater"`
+- `Engine.removeReverbZone(id)`, `Engine.clearReverbZones()`, `Engine.getActiveReverbState()`
+- `Engine.attachTrail({ id, node, offsetX, offsetY, width, life, r, g, b, a, additive, enabled })`, `Engine.setTrailEnabled(id, en)`, `Engine.removeTrail(id)`
+- `Engine.spawnAfterimage(node, { duration, r, g, b, a })`, `Engine.setAutoAfterimage(node, { enabled, interval, duration, r, g, b, a })`
+- `Engine.spawnFloatingText(x, y, text, { color: "#FACC15", scale: 1.0, crit: false, duration: 0.85 })`
+- `Engine.createWater({ id, x, y, z, width, height, r, g, b, a, reflect })`, `Engine.removeWater(id)`, `Engine.clearWater()`, `Engine.addRipple(x, y, radius, strength, dur)`
+- `Engine.createGrass({ id, x, y, z, width, height, count, bladeW, bladeH, r, g, b })`, `Engine.removeGrass(id)`, `Engine.clearGrass()`
+- `Engine.setWeather({ type, intensity, wind, lightning, splash })` — `type`: `"rain"`, `"drizzle"`, `"shower"`, `"storm"`, `"thunder"`, `"snow"`, `"blizzard"`, `"sandstorm"`, `"dust"`, `"leaves"`
+- `Engine.triggerLightning()`, `Engine.clearWeather()`
+- `Engine.createCloth(cfg)`, `Engine.removeCloth(id)`, `Engine.setGlobalWind(wx, wy)`
+- `Engine.solveIK(ax, ay, tx, ty, l1, l2, bendSign)`, `Engine.registerIK(...)`, `Engine.setIKTarget(...)`, `Engine.removeIK(id)`
 
-### Scenes, Data, Flags & Save
-- `Engine.loadScene(sceneName)`, `Engine.fadeToScene(sceneName, dur)`, `Engine.preloadScene(sceneName)`, `Engine.loadSceneAdditive(sceneName, ox, oy)`, `Engine.unloadScene(sceneName)`
+### Combat Action Windows, Boss AI, Squad AI & Cutscenes
+- `Engine.setBlendSpace2D(node, speed, turnRate)`, `Engine.setRootMotionEnabled(node, en)`, `Engine.triggerHitReaction(node, dirX, dirY, force)`
+- `Engine.startActionWindow(node, action, dur, iStart, iEnd, pStart, pEnd, cancelAt)`, `Engine.resolveCombatHit(defender, attacker, dmg, postureDmg)`, `Engine.getCombatState(node)`
+- `Engine.triggerBulletTime(scale, dur, fovKick, chroma)`, `Engine.setCombatLockOn(targetNode)`
+- `Engine.registerBossAI({ node, target, name, hp, maxHp, moves })`, `Engine.setBossHp(node, hp, maxHp)`, `Engine.getBossState(node)`, `Engine.removeBossAI(node)`
+- `Engine.registerSquadMember({ node, target, name, role, moveSpeed, attackRange, ringRadius })`, `Engine.setSquadConfig(maxAtk, ring)`, `Engine.getSquadState(node)`, `Engine.removeSquadMember(node)`
+- `Engine.playCutscene(stepsOrFile)` — Step `type` values: `"say"`, `"choice"`, `"wait"`, `"camera"`, `"move"`, `"shake"`, `"fade"`, `"bgm"`, `"sfx"`, `"flag"`, `"jump"`. Also `Engine.stopCutscene()`, `Engine.isCutscenePlaying()`.
+
+### AI Navigation, Guards, Stealth & 3D Tactical Combat
+- `Engine.bakeNavGrid(cellSize, pad, mask)`, `Engine.findPath(x1, y1, x2, y2, allowDiag)`, `Engine.isWalkable(x, y)`
+- `Engine.canSee(viewer, target, range, fovDeg, facingDeg, wallMask)`, `Engine.canSee3D(viewer, target, maxRange, fovDeg, targetStance)`
+- `Engine.emitSound(x, y, radius, tag, sourceName, dur)`, `Engine.hearSounds(x, y, hearingMul, filterTag)`, `Engine.clearSounds()`
+- `Engine.createGuard({ id, node, target, waypoints, patrolSpeed, chaseSpeed, viewRange, fov })`, `Engine.getGuardState(id)`, `Engine.removeGuard(id)`, `Engine.clearGuards()`
+- 3D OTS / Bone Raycast / 3D Stealth: `Engine.setOtsAim(aiming, opt)`, `Engine.setOtsHipOffset(offset)`, `Engine.toggleOtsShoulder()`, `Engine.setTacticalStance("stand"|"crouch"|"prone")`, `Engine.getTacticalCameraState()`, `Engine.getAimRay3D()`, `Engine.raycastBone3D(ox, oy, oz, dx, dy, dz, maxDist, ignoreNode, tagFilter)`, `Engine.raycastCrosshairBone3D(maxDist, ignoreNode, tagFilter)`, `Engine.evalStealth3D(viewer, target, maxRange, fovDeg, targetStance)`
+
+### Scenes, Data, Flags, Save & i18n
+- `Engine.loadScene(sceneName)`, `Engine.fadeToScene(sceneName, dur)`, `Engine.preloadScene(sceneName)`, `Engine.loadSceneAdditive(sceneName, ox, oy)`, `Engine.unloadScene(sceneName)`, `Engine.getAsyncPreloadStatus()`
 - `Engine.setGlobal(key, val)`, `Engine.getGlobal(key, def)` (RAM across scenes)
 - `Engine.saveDisk(slot, dataObj)`, `Engine.loadDisk(slot)`, `Engine.deleteDisk(slot)` (persistent storage)
-- `Engine.setFlag(k, v)`, `Engine.getFlag(k, def)`, `Engine.hasFlag(k)`, `Engine.saveWorldFlags(slot)`, `Engine.loadWorldFlags(slot)`
+- `Engine.setFlag(k, v)`, `Engine.getFlag(k, def)`, `Engine.hasFlag(k)`, `Engine.clearFlag(k)`, `Engine.getAllFlags()`, `Engine.saveWorldFlags(slot)`, `Engine.loadWorldFlags(slot)`
 - `Engine.loadTable("items.json")` (reads `data/items.json`), `require("utils.js")` (loads `scripts/utils.js`)
 - `Engine.setLanguage(lang)`, `Engine.getLanguage()`, `Engine.setI18nDict(lang, obj)`, `Engine.t(key, fallback)`
 
-### AI Navigation, Stealth & 3D Tactical Combat
-- `Engine.bakeNavGrid(cellSize, pad, mask)`, `Engine.findPath(x1, y1, x2, y2, allowDiag)`, `Engine.isWalkable(x, y)`
-- `Engine.canSee(viewer, target, range, fovDeg, facingDeg, wallMask)`, `Engine.emitSound(x, y, radius, tag, sourceName, dur)`, `Engine.hearSounds(x, y, hearingMul, filterTag)`
-- `Engine.createGuard(cfg)`, `Engine.getGuardState(id)`, `Engine.removeGuard(id)`
-- 3D OTS / Bone Raycast / 3D Stealth: `Engine.setOtsAim(aiming, opt)`, `Engine.toggleOtsShoulder()`, `Engine.setTacticalStance("stand"|"crouch"|"prone")`, `Engine.getTacticalCameraState()`, `Engine.getAimRay3D()`, `Engine.raycastCrosshairBone3D(maxDist, ignoreNode, tagFilter)`, `Engine.evalStealth3D(viewer, target, maxRange, fovDeg, stance)`
-
-### PC Standalone & Steam (Windows Export — Safe to Guard with `if (Engine.setCursorMode)`)
+### PC Standalone & Steam (Windows Export — Guard with `if (typeof Engine.setCursorMode === "function")`)
 - Cursor: `Engine.setCursorMode("auto"|"normal"|"hidden"|"locked")`, `Engine.getCursorMode()`, `Engine.isCursorVisible()`, `Engine.setCursorAutoHide(seconds)`
-- Steam: `Engine.steamUnlockAchievement(id)`, `Engine.steamHasAchievement(id)`, `Engine.steamSetStatInt(k, v)`, `Engine.steamStoreStats()`, `Engine.steamShowOverlay(dlg)`
+- Steam: `Engine.steamGetAppId()`, `Engine.steamUnlockAchievement(id)`, `Engine.steamClearAchievement(id)`, `Engine.steamHasAchievement(id)`, `Engine.steamSetStatInt(k, v)`, `Engine.steamGetStatInt(k, def)`, `Engine.steamSetStatFloat(k, v)`, `Engine.steamGetStatFloat(k, def)`, `Engine.steamStoreStats()`, `Engine.steamIsOverlayEnabled()`, `Engine.steamShowOverlay(dlg)`
 
 ### Mobile Ads (Optional)
 - `ZeroAds.isReady("reward"|"interstitial")`, `ZeroAds.showReward(function(ok){})`, `ZeroAds.showInterstitial(function(ok){})`
 
-## 7. Quick Gold Examples
+## 8. Quick Gold Examples
 
-### Example A: 2D / 2.5D Player Movement with Joystick & Action Button
+### Example A: 3D Primitives, Explicit `boxDepth`, Atmosphere & Proper HUD Bars
+```javascript
+var hp = 100;
+function onReady() {
+  Engine.setCameraMode("TPP");
+  Engine.setCameraTarget(self);
+  Engine.setCameraTilt(24, 420, 62);
+  Engine.transitionAtmosphere("golden_sunset", 1.5);
+
+  // Always pass explicit boxDepth (Z height) and meshKind
+  Engine.spawn({
+    name: "BeaconTower",
+    nodeType: "Mesh3D",
+    meshKind: "cylinder",
+    x: self.x, y: self.y - 420, z: 120,
+    width: 56, height: 56, boxDepth: 240,
+    r: 0.78, g: 0.84, b: 0.90,
+    metallicOverride: 0.7, roughnessOverride: 0.3
+  });
+
+  // Note: setHudBar h is in PIXELS (28), color is hex!
+  Engine.setHudBar({ id: "hp", label: "HP", value: hp, max: 100, x: 0.04, y: 0.08, w: 0.38, h: 28, color: "#22C55E" });
+  Engine.spawnFloatingText(self.x, self.y - 60, "READY!", { color: "#38BDF8", crit: true, duration: 1.0 });
+}
+```
+
+### Example B: 2D / 2.5D Player Movement with Joystick & Action Button
 ```javascript
 var speed = 340;
 var jumpForce = 760;
 
 function onReady() {
   Engine.setupJoystick({ enabled: true, x: 0.16, y: 0.82, radius: 110, floating: true });
-  Engine.addHudButton({ id: "jump", label: "JUMP", x: 0.86, y: 0.82, radius: 58 });
+  Engine.addHudButton({ id: "jump", label: "JUMP", x: 0.86, y: 0.82, radius: 64, color: "#3B82F6" });
   Engine.setCameraTarget(self);
 }
 
@@ -125,27 +264,5 @@ function onProcess(dt) {
     self.jump(jumpForce);
   }
   Engine.moveAndSlide(self, dt);
-}
-```
-
-### Example B: 2.5D SpriteStack2D Auto-Rotate + Touch Drag
-```javascript
-var autoSpeed = 80;
-var dragging = false;
-var lastX = 0;
-
-function onReady() {
-  self.rotation = 0;
-}
-
-function onProcess(dt) {
-  if (Input.isTouching) {
-    if (dragging) self.rotation = (self.rotation + (Input.touchX - lastX) * 0.45) % 360;
-    lastX = Input.touchX;
-    dragging = true;
-  } else {
-    dragging = false;
-    self.rotation = (self.rotation + autoSpeed * dt) % 360;
-  }
 }
 ```
