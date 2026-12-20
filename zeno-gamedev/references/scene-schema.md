@@ -1,4 +1,4 @@
-# Zeno Engine — Public Scene JSON Schema (`main.scene` v3.0)
+# Zeno Engine — Public Scene JSON Schema (`main.scene` v3.1)
 
 A Zeno scene file (`main.scene` or `scenes/*.scene`) is a JSON object with `camera`, `env`, and `nodes`:
 
@@ -96,6 +96,7 @@ A Zeno scene file (`main.scene` or `scenes/*.scene`) is a JSON object with `came
 - **`Mesh3D` Origin**: Center-origin (`z` is the geometric center). Ideal for characters, vehicles, props, spheres, cylinders, cones, ramps, and `.glb`/`.gltf`/`.obj` models.
 - **Always Set `boxDepth`**: If omitted on `Mesh3D` or `Box3D`, Zeno defaults `boxDepth` to `120`.
 - **Hierarchy (`parent`)**: Set `"parent": "ParentNodeName"` to attach child meshes/lights/trails to a moving parent node cleanly.
+- **`TPP` / `FPP` Facing & Pitch**: Forward vector is `(cos(rotation), sin(rotation))` (`0°` faces `+X`, `-90°` faces `-Y`). In `TPP`/`FPP`, camera pitch reads the target node's `tiltX` (defaults to `-25°` in `TPP` when `|tiltX| <= 0.5`); set `"rotation": -90, "tiltX": -12` on a north-facing player node for a clean horizon view.
 
 ## `env` Supported Public Keys & Skybox Presets
 - **`skyMode`**: `"none"`, `"day"` (`"day_clouds"`, `"sunny"`), `"cyber"` (`"cyber_sunset"`, `"neon"`), `"fog"` (`"silent_fog"`, `"mist"`), `"wasteland"` (`"dusk"`, `"sunset"`), `"horror"` (`"blood_moon"`, `"dark"`), `"eclipse"` (`"solar_eclipse"`, `"corona"`)

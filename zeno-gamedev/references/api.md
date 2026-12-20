@@ -1,4 +1,4 @@
-# Zeno Engine — Complete Public Scripting API Reference (v3.0)
+# Zeno Engine — Complete Public Scripting API Reference (v3.1)
 
 All interfaces, config keys, units, and preset enums listed here are verified public scripting APIs in Zeno Engine.
 
@@ -76,6 +76,7 @@ Define any of these functions at top level in a node's script:
 ### Camera, Lighting, Atmosphere, Probes, PostFX & Environment
 - `Engine.setCameraMode("2D" | "2.5D" | "TPP" | "FPP")`
 - `Engine.setCameraTarget(node)` / `Engine.setCameraTilt(pitch, dist, fov)`
+  - **3D `TPP` / `FPP` Yaw & Pitch Rule**: Camera forward is `fwdX = cos(yawRad), fwdY = sin(yawRad)` (`0°` = `+X`, `-90°` = `-Y`); right is `(sin(yawRad), -cos(yawRad))`. Camera pitch reads `target.tiltX` (or active `Camera3D.tiltX`), NOT `setCameraTilt`'s `pitch` (which is `2.5D` only; `dist` and `fov` still apply in `TPP`). If `|tiltX| <= 0.5`, `TPP` defaults to `-25°`; set `self.tiltX` to `-14..-8` for a level horizon (`TPP`: `-55°..+18°`, `+38°` when OTS aiming; `FPP`: `-40°..+40°`).
 - `Engine.setCameraDeadzone(x, y)` / `Engine.setCameraLookAhead(x, y)`
 - `Engine.setCameraBounds(left, top, right, bottom)` / `Engine.clearCameraBounds()` / `Engine.getCamera()`
 - `Engine.shake(intensity, dur)` / `Engine.hitstop(dur)` / `Engine.setTimeScale(scale)`
