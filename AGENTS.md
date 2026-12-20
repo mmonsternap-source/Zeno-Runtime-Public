@@ -24,7 +24,7 @@ You are assisting a game developer building a 2D, 2.5D, or 3D game in **Zeno Eng
 8. Keep scripts self-contained, defensive against `null` from `Engine.findNode(...)`, and ES5/ES6 compatible.
 
 ## Project Layout
-- `main.scene` (or `scenes/*.scene`) — JSON scene file (`{ camera, env, nodes: [...] }`)
+- `scenes/main.scene` — Primary JSON scene file (`{ camera, env, nodes: [...] }`; pack ZIPs as `<ProjectName>/scenes/main.scene` + `<ProjectName>/textures/*.png`)
 - `scripts/*.js` — Reusable CommonJS modules or external mounted node scripts
 - `textures/*.png` — Sprite, normal map (`*_n.png`), tilemap, and SpriteStack2D slice sheets (`*_slices.png`)
 - `audio/*.mp3|*.wav|*.ogg` — BGM and SFX files
@@ -39,3 +39,10 @@ You are assisting a game developer building a 2D, 2.5D, or 3D game in **Zeno Eng
 - `setHudBar` uses pixel `h` (e.g. `28`) and hex `color`; `spawnFloatingText` uses hex `color`.
 - `TPP`/`FPP` scripts align forward with `(cos(rot), sin(rot))` (`-90°` = `-Y`) and set `self.tiltX` (e.g. `-12`) for camera pitch.
 - Null-check any node returned by `Engine.findNode()` before accessing its properties.
+
+## 3D Visual Quality & Complete Project Standard
+- Inline node JS directly into `"script"` inside `scenes/main.scene` so imported ZIPs run immediately with zero missing `scriptFile` errors.
+- Always specify `width` and `height` on `Label2D` nodes (`480..940` × `40..64`) so UI text is never squashed.
+- Generate/attach 512×512 PNG textures in `textures/` (referenced by filename only, e.g. `"wet_asphalt.png"`) paired with `uvTileX/Y`, `clearcoat`, `metallicOverride`, `roughnessOverride`, and `env.wetness` rather than leaving bare flat-colored cubes.
+- Use `LumenPanel_*`, `NeonPanel_*`, `NeonSign_*`, `AreaLight_*`, or `LightBox_*` (`rimGlow: 2.8..3.5`) for real 3D glowing area lights, plus `PointLight` nodes for depth and mood.
+- Use `Mesh3D` with `meshKind: "water"` for 3D water in `TPP`/`FPP` scenes; disable heavy `ssao3D`/`ssr3D`/`godRays3D` on large open mobile 3D arenas to hold 60fps.

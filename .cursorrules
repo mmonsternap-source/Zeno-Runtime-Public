@@ -18,3 +18,4 @@ HARD CONSTRAINTS:
 - Guard PC-only calls (`Engine.setCursorMode`, `Engine.steamUnlockAchievement`) with `if (typeof Engine.xxx === "function")`.
 - Always null-check `Engine.findNode("Name")`.
 - Refer to `llms.txt`, `zeno-gamedev/references/api.md`, and `zeno-gamedev/references/scene-schema.md` as the single source of truth.
+- Project Packaging & Visual Quality: Package full games as `<ProjectName>/scenes/main.scene` + `<ProjectName>/textures/*.png` with scripts inlined in `"script"` (avoid broken `scriptFile` paths), explicit `Label2D` `width`/`height`, 512x512 textured PBR materials (`clearcoat`, `metallicOverride`, `roughnessOverride`, `uvTileX/Y`), 4-8 `PointLight`s, and glowing `LumenPanel_`/`NeonPanel_`/`NeonSign_` area-light nodes (`rimGlow >= 2.8`).

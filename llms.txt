@@ -1,4 +1,4 @@
-# Zeno Engine — Public Scripting & Scene Spec (llms.txt v3.2)
+# Zeno Engine — Public Scripting & Scene Spec (llms.txt v3.3)
 > Embedded JS VM (ES5/ES6, NOT a browser) for 2D/2.5D/3D mobile & Windows games.
 
 ## 1. Hard Rules & Common Traps (NEVER Violate)
@@ -18,6 +18,12 @@
    - Forward uses polar radians (`rad = self.rotation * Math.PI / 180`): **`fwdX = Math.cos(rad), fwdY = Math.sin(rad)`**; right in Z-up space: **`rightX = Math.sin(rad), rightY = -Math.cos(rad)`**. **`0°` faces `+X`**, **`-90°` (`270°`) faces `-Y` (north)**. Do NOT assume `0°` faces `-Y`.
    - Camera pitch in `TPP`/`FPP` reads **`camTarget.tiltX`** (or active `Camera3D.tiltX`), **NOT** `Engine.setCameraTilt(pitch, dist, fov)`'s `pitch` (which only applies to `2.5D`; `dist` & `fov` apply in `TPP`).
    - If `Math.abs(tiltX) <= 0.5`, `TPP` defaults to **`-25°`** (steep downward). Set `self.tiltX` to **`-14..-8`** for a horizon view (`TPP`: `-55..+18°`, `+38°` OTS; `FPP`: `-40..+40°`, `0°`=level).
+6. **Complete Zeno 3D Project Packaging & Visual Quality Standard**:
+   - **Standard ZIP Layout**: Pack full projects as `<ProjectName>/scenes/main.scene` + `<ProjectName>/textures/*.png` (`texture` field uses filename only, e.g. `"wet_asphalt.png"`). Never output an HTML web clone when asked for a Zeno project.
+   - **Inline Scripts & UI Safety**: Put gameplay JS directly inside each node's `"script"` field (avoid broken external `scriptFile` paths). Always give `Label2D` explicit `width` (e.g. `640..940`) and `height` (`40..64`).
+   - **Textures + PBR Materials (No Bare Plastic Blocks)**: When code execution is available, generate 6–12 seamless `512×512` PNG textures (floors, walls, armor, water, hazards) and pair them with `uvTileX/Y`, `metallicOverride`, `roughnessOverride`, `clearcoat`, and `normalStrength` (`1.2..2.0`).
+   - **Real 3D Area Lights & Glass**: Naming a `Mesh3D` with `LumenPanel_`, `NeonPanel_`, `NeonSign_`, `AreaLight_`, or `LightBox_` (with `rimGlow: 2.8..3.5` and `rimGlowColor`) turns it into a glowing 3D area light that illuminates nearby floors and wet surfaces. For refractive glass, set `a: 0.2..0.85` + `clearcoat >= 0.3` + `roughnessOverride <= 0.35`. Combine with 4–8 `PointLight` nodes for dramatic depth.
+   - **60fps Mobile Env**: For open 3D action games, keep `shadow3D`, `bloom3D`, `fxaa3D`, `acesToneMap` ON; disable heavy `ssao3D`/`ssr3D`/`godRays3D` unless building a small indoor corridor scene.
 
 ## 2. Coordinates & 3D Origins
 - Canvas: `1080×1920` (portrait) or `Camera2D`. Axes: `+X` right, `+Y` down/south, `+Z` up (height).
@@ -29,7 +35,7 @@
 ```json
 {"camera":{"mode":"TPP","pitch":28,"distance":420},"env":{"skyMode":"sunset","qualityPreset3D":"high","ambientColor":"#94a3b8","fogEnabled":true,"fogColor":"#6b5b6e","fogStart":450,"fogEnd":2400,"fogMax":0.85,"shadow3D":true,"bloom3D":true,"bloomStrength":0.65,"ssao3D":true,"ssr3D":false,"godRays3D":true,"fxaa3D":true,"acesToneMap":true},"nodes":[{"name":"Player","nodeType":"Mesh3D","meshKind":"box","tag":"player","parent":"","layer":"World","x":540,"y":960,"z":100,"width":48,"height":48,"boxDepth":80,"rotation":-90,"tiltX":-12,"rotX":0,"rotY":0,"scaleX":1,"scaleY":1,"scaleZ":1,"r":0.2,"g":0.5,"b":0.9,"a":1,"metallicOverride":0.65,"roughnessOverride":0.35,"clearcoat":0.3,"rimGlow":0.6,"rimGlowColor":"#44ccff","shadowCaster":true,"collider":true,"bodyMode":"capsule3d","script":"","scriptFile":""}]}
 ```
-- **`env` keys**: `skyMode` (none|day|day_clouds|sunny|cyber|cyber_sunset|neon|fog|silent_fog|mist|wasteland|dusk|sunset|horror|blood_moon|dark|eclipse|solar_eclipse|corona), `qualityPreset3D` (low|medium|high|ultra), ambientColor, ambientR/G/B, fogEnabled, fogColor, fogStart, fogEnd, fogMax, nearFadeStart, nearFadeEnd, shadow3D, envHdr, bakedProbes3D, physics3D, maxTexRes, bloom, bloom3D, bloomStrength, ssao3D, ssr3D, ssgi3D, godRays3D, dof, dof3D, dofBand, dofFocusY, fxaa3D, acesToneMap, vignette, chromatic, cinemaGrade, postFilter3D.
+- **`env` keys**: `skyMode` (none|day|day_clouds|sunny|cyber|cyber_sunset|neon|fog|silent_fog|mist|wasteland|dusk|sunset|horror|blood_moon|dark|eclipse|solar_eclipse|corona), `qualityPreset3D` (low|medium|high|ultra), ambientColor, ambBotColor, ambientR/G/B, sunColor, sunDirX/Y/Z, wetness (0-1), fogEnabled, fogColor, fogStart, fogEnd, fogMax, heightFog, fogDensity, nearFadeStart, nearFadeEnd, shadow3D, envHdr, bakedProbes3D, physics3D, maxTexRes, bloom, bloom3D, bloomStrength, ssao3D, ssaoStrength, ssr3D, ssgi3D, godRays3D, godRaysStrength, volLights3D, volClouds3D, lensFlare3D, motionBlur3D, dof, dof3D, dofBand, dofFocusY, fxaa3D, acesToneMap, exposure, contrast, colorTemp, autoExposure3D, timeOfDay, todEnabled, vignette, chromatic, cinemaGrade, postFilter3D.
 - **2D/2.5D `nodeType`**: Sprite2D, Label2D (text,fontSize), TileMap (tileSize,tiles), ParticleEmitter, PointLight (lightRadius,lightIntensity,spotAngle), Camera2D, Water2D, Grass2D, SpriteStack2D (texture,normalMap,stackLayers:1-128,stackSpacing:0.5-64).
 - **3D `nodeType`**:
   - `Mesh3D`: `meshKind` (box|plane|water|sphere|cylinder|cone|ramp|cloth|flag|shard|waterfall|terrain), modelFile (.glb/.gltf/.obj), voxelData, boxDepth, rotX, rotY, scaleZ, parent, attachBone, lookAtTarget, springBones, destructible, instanceGroup, procAnim, aiSoul, metallicOverride, roughnessOverride, clearcoat, clearcoatRoughness, rimGlow, rimGlowColor, dissolve, uvTileX/Y, uvScrollX/Y, lightmapTex, lightmapIntensity, shadowCaster.
