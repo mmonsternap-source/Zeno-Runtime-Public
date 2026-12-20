@@ -40,3 +40,6 @@ Follow this workflow whenever creating or debugging scripts or scenes for **Zeno
 - **ZIP Layout**: `<ProjectName>/scenes/main.scene` + `<ProjectName>/textures/*.png` (`texture` uses filename only). Inline JS in `"script"` rather than relying on external `scriptFile` paths.
 - **Real 3D Lighting & Materials**: Combine `512×512` textures (`uvTileX/Y`, `clearcoat`, `metallicOverride`, `roughnessOverride`), `env` (`ambBotColor`, `sunColor`, `sunDirX/Y/Z`, `wetness`, `heightFog`, `volLights3D`, `exposure`, `contrast`), `PointLight`s, and glowing area-light nodes named `LumenPanel_*` / `NeonPanel_*` / `NeonSign_*` (`rimGlow >= 2.8`).
 - **UI & 60fps**: Always set explicit `Label2D` `width`/`height`; use `Mesh3D` (`meshKind: "water"`) for 3D oceans/pools; turn off heavy `ssao3D`/`ssr3D`/`godRays3D` for large open 3D mobile combat maps.
+
+## Official 3D Reference Project
+- Inspect `examples/B2_Garage_Escape/scenes/main.scene` and `examples/B2_Garage_Escape/textures/` in this repository for a complete 85-node 3D Zeno project demonstrating wet PBR floors, glowing area-light panels, PointLights, touch HUD, and inline scripting.
