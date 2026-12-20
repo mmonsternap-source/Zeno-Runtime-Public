@@ -1,0 +1,9 @@
+【直接把本压缩包发给任意支持上传文件和 Python 代码环境的 AI（如 ChatGPT / Claude / Gemini 等）】
+
+请先用 Python 解压我上传的 ZIP，完整阅读里面的 `llms.txt` 规范与高质量参考工程 `B2_Garage_Escape/`（重点参考 `B2_Garage_Escape/scenes/main.scene` 的 3D 节点结构、湿润 PBR 材质字段、LumenPanel/NeonPanel 发光面光源、PointLight 布光、内联脚本写法以及 `B2_Garage_Escape/textures/` 贴图水准；若包内同时包含 `current_project/` 且我的要求是修改当前工程，请基于 `current_project/` 修改），再严格按规范制作一个【在这里写你的新游戏题材】：
+
+1. 必须按标准目录打包成可下载 ZIP：`<新工程名>/scenes/main.scene` + `<新工程名>/textures/*.png`（`texture` 字段只写文件名），禁止输出 HTML 网页版，禁止使用外部 `scriptFile`（所有 JS 必须内联进节点的 `script` 字段）。
+2. 必须用 Python 生成 6–12 张 512×512 风格化 PNG 贴图，搭配 `uvTileX/Y`、`metallicOverride`、`roughnessOverride`、`clearcoat`，禁止纯色方块堆砌。
+3. 场景真实 3D 节点不少于 45 个；主角、载具或 Boss 必须用 `parent` 拆成 10 个以上 3D 部件，禁止单个方块代替。
+4. 善用 `LumenPanel_` / `NeonPanel_` / `NeonSign_` 发光面板（`rimGlow >= 2.8`）与 4–8 盏 `PointLight` 塑造光影层次；室外大型 3D 动作场景关闭 `ssao3D`/`ssr3D`/`godRays3D` 保证手机 60fps。
+5. 未打包音频文件时一律用 `Engine.playTone(freq, dur)` 合成音效，严禁调用不存在的 `playSFX`；3D 场景水面必须用 `Mesh3D`（`meshKind: "water"`），禁止用 2D `createWater`；`Label2D` 必须显式设置 `width` 和 `height`；临时子弹/特效必须定时 `Engine.destroy`。

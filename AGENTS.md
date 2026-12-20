@@ -46,3 +46,7 @@ You are assisting a game developer building a 2D, 2.5D, or 3D game in **Zeno Eng
 - Generate/attach 512×512 PNG textures in `textures/` (referenced by filename only, e.g. `"wet_asphalt.png"`) paired with `uvTileX/Y`, `clearcoat`, `metallicOverride`, `roughnessOverride`, and `env.wetness` rather than leaving bare flat-colored cubes.
 - Use `LumenPanel_*`, `NeonPanel_*`, `NeonSign_*`, `AreaLight_*`, or `LightBox_*` (`rimGlow: 2.8..3.5`) for real 3D glowing area lights, plus `PointLight` nodes for depth and mood.
 - Use `Mesh3D` with `meshKind: "water"` for 3D water in `TPP`/`FPP` scenes; disable heavy `ssao3D`/`ssr3D`/`godRays3D` on large open mobile 3D arenas to hold 60fps.
+
+## Full 3D Reference Project (`examples/B2_Garage_Escape/`)
+- A complete, playable 85-node 3D FPP project (`examples/B2_Garage_Escape/scenes/main.scene` + 9 textures under `examples/B2_Garage_Escape/textures/`) is included in this repository as the visual and structural benchmark.
+- When creating new 3D Zeno games, match its directory layout (`<ProjectName>/scenes/main.scene` + `textures/*.png`), PBR material richness, glowing area-light panels (`LumenPanel_*` / `NeonPanel_*`), `PointLight` setup, and inline JS script style.
