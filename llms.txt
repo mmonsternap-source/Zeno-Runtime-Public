@@ -1,4 +1,4 @@
-# Zeno Engine — Public Scripting & Scene Specification (llms.txt v3.0)
+# Zeno Engine — Public Scripting & Scene Specification (llms.txt v3.1)
 
 > Target runtime: Zeno Engine (2D / 2.5D / 3D mobile & Windows standalone game engine).
 > Script language: JavaScript (ES5/ES6 subset executed inside an embedded JS VM, NOT a web browser).
@@ -19,6 +19,11 @@
    - `Engine.spawnAfterimage(node, { duration, r, g, b, a })`: uses **`duration`** (NOT `life`).
    - `Engine.createWater({ x, y, z, width, height, r, g, b, a, reflect })`: uses **float `r, g, b, a` (`0..1`)**, NOT hex `color`.
    - `onInput(ev)`: exact `ev.type` values are **`"down"`**, **`"move"`**, **`"up"`** (NOT `"touchstart"` / `"began"`).
+   - **3D `TPP` / `FPP` Camera Yaw & Pitch Convention (CRITICAL)**:
+     - Forward direction uses standard polar radians (`yawRad = self.rotation * Math.PI / 180`): **`fwdX = Math.cos(yawRad)`**, **`fwdY = Math.sin(yawRad)`**; right vector in Z-up space: **`rightX = Math.sin(yawRad)`**, **`rightY = -Math.cos(yawRad)`**. Thus **`rotation = 0°` faces `+X` (right)**, and **`rotation = -90°` (or `270°`) faces `-Y` (north / forward)**. Do NOT assume `0°` faces `-Y`.
+     - In **`TPP`** and **`FPP`**, camera pitch is controlled by **`self.tiltX`** on the camera target (or active `Camera3D`), **NOT** the first `pitch` argument of `Engine.setCameraTilt(pitch, dist, fov)` (in `TPP`, `setCameraTilt` only changes `dist` and `fov`; its `pitch` applies to `2.5D`).
+     - If `Math.abs(self.tiltX) <= 0.5`, `TPP` defaults to **`-25°`** (steep downward look). Set `self.tiltX` between **`-14` and `-8`** for a wide horizon view (`TPP` clamps to `-55°..+18°`, or `+38°` during OTS aim; `FPP` clamps to `-40°..+40°`, `0°` = level).
+   - **Temporary Spawn Cleanup**: Track spawned projectiles / `Particle3D` bursts with a `dt` lifetime and call `Engine.destroy(node)` when finished to prevent node leaks.
 
 ## 2. Coordinates & Units
 - **Reference Resolution**: `1080 × 1920` (portrait default) or custom `Camera2D` size.
@@ -149,7 +154,7 @@
 
 ### Camera, Lighting, Atmosphere, Probes & PostFX
 - `Engine.setCameraMode("2D" | "2.5D" | "TPP" | "FPP")`
-- `Engine.setCameraTarget(node)`, `Engine.setCameraTilt(pitch, dist, fov)`, `Engine.setCameraDeadzone(x, y)`, `Engine.setCameraLookAhead(x, y)`, `Engine.setCameraBounds(left, top, right, bottom)`, `Engine.clearCameraBounds()`, `Engine.getCamera()`
+- `Engine.setCameraTarget(node)`, `Engine.setCameraTilt(pitch, dist, fov)` (*Note*: in `TPP`/`FPP`, `dist` & `fov` apply, while camera pitch reads `target.tiltX` and yaw reads `target.rotation` with `fwd = (cos(yaw), sin(yaw))`; `pitch` applies to `2.5D`), `Engine.setCameraDeadzone(x, y)`, `Engine.setCameraLookAhead(x, y)`, `Engine.setCameraBounds(left, top, right, bottom)`, `Engine.clearCameraBounds()`, `Engine.getCamera()`
 - `Engine.shake(intensity, duration)`, `Engine.hitstop(duration)`, `Engine.setTimeScale(scale)`
 - `Engine.setAmbientLight(r, g, b)`, `Engine.setSdfShadow(enabled, softness, minAmb)`
 - `Engine.setGI({ enabled, intensity, radius, ao, saturation, threshold })`
@@ -220,6 +225,8 @@
 ```javascript
 var hp = 100;
 function onReady() {
+  self.rotation = -90; // Face -Y (north); TPP/FPP forward = (cos(rot), sin(rot))
+  self.tiltX = -12;    // Slight downward horizon pitch (TPP reads target.tiltX, defaults to -25 if ~0)
   Engine.setCameraMode("TPP");
   Engine.setCameraTarget(self);
   Engine.setCameraTilt(24, 420, 62);

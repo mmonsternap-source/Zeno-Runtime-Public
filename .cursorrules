@@ -11,6 +11,8 @@ HARD CONSTRAINTS:
   - `Engine.spawnAfterimage`: uses `duration`, NOT `life`.
   - `Engine.createWater`: uses float `r, g, b, a` (`0..1`), NOT hex `color`.
   - `onInput(ev)`: exact `ev.type` values are `"down"`, `"move"`, `"up"`.
+  - `TPP` / `FPP` Camera Yaw & Pitch: forward is `(cos(rot), sin(rot))` (`0°` = `+X`, `-90°` = `-Y`), right is `(sin(rot), -cos(rot))`. Camera pitch reads `target.tiltX` (NOT `setCameraTilt`'s `pitch`, which is `2.5D` only); if `|tiltX| <= 0.5`, `TPP` falls back to `-25°` — set `self.tiltX = -12` for a horizon view.
+  - Always `Engine.destroy(node)` temporary spawned projectiles / `Particle3D` bursts when their `dt` timer expires.
 - Movement with physics/collisions: set `self.vx`/`self.vy` and call `Engine.moveAndSlide(self, dt)`.
 - Mobile + PC input: read `Engine.getJoystick()` (when active) OR `Input.moveX`/`Input.moveY` and `Input.isActionJustPressed("jump"|"attack"|"dodge"|"dash"|"skill1"|"interact"|"aim"|"fire")`.
 - Guard PC-only calls (`Engine.setCursorMode`, `Engine.steamUnlockAchievement`) with `if (typeof Engine.xxx === "function")`.
