@@ -35,3 +35,8 @@ Follow this workflow whenever creating or debugging scripts or scenes for **Zeno
 - Provide clean, drop-in JavaScript (or valid `main.scene` JSON) ready to use in Zeno Engine.
 - Never leave placeholder `TODO`s in movement, cooldown, or collision code.
 - Always guard `Engine.findNode(...)` results against `null`.
+
+## 3D Visual Quality & Packaging Standard (Full Projects)
+- **ZIP Layout**: `<ProjectName>/scenes/main.scene` + `<ProjectName>/textures/*.png` (`texture` uses filename only). Inline JS in `"script"` rather than relying on external `scriptFile` paths.
+- **Real 3D Lighting & Materials**: Combine `512×512` textures (`uvTileX/Y`, `clearcoat`, `metallicOverride`, `roughnessOverride`), `env` (`ambBotColor`, `sunColor`, `sunDirX/Y/Z`, `wetness`, `heightFog`, `volLights3D`, `exposure`, `contrast`), `PointLight`s, and glowing area-light nodes named `LumenPanel_*` / `NeonPanel_*` / `NeonSign_*` (`rimGlow >= 2.8`).
+- **UI & 60fps**: Always set explicit `Label2D` `width`/`height`; use `Mesh3D` (`meshKind: "water"`) for 3D oceans/pools; turn off heavy `ssao3D`/`ssr3D`/`godRays3D` for large open 3D mobile combat maps.
