@@ -22,6 +22,8 @@ Follow this workflow whenever creating or debugging scripts or scenes for **Zeno
    - `Engine.spawnAfterimage`: uses `duration`, NOT `life`.
    - `Engine.createWater`: uses float `r, g, b, a` (`0..1`), NOT hex `color`.
    - `onInput(ev)`: exact `ev.type` values are `"down"`, `"move"`, `"up"`.
+   - `TPP` / `FPP` Camera: forward is `(cos(rot), sin(rot))` (`0°` = `+X`, `-90°` = `-Y`); right is `(sin(rot), -cos(rot))`. Pitch is read from `target.tiltX` (NOT `setCameraTilt`'s `pitch`, which is `2.5D` only); set `self.tiltX = -12` to avoid the default `-25°` steep downward angle.
+   - Always `Engine.destroy(...)` temporary spawned `Particle3D` / projectile nodes when their lifetime expires.
 5. **Cross-Platform Controls**: Support touch HUD (`Engine.setupJoystick`, `Engine.addHudButton`) alongside keyboard/gamepad (`Input.moveX`, `Input.moveY`, `Input.isActionJustPressed`) so exported Android and Windows builds both play smoothly.
 
 ## Reference Files
