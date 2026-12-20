@@ -1,4 +1,4 @@
-# Zeno Engine — Public Scene JSON Schema (`main.scene` v3.1)
+# Zeno Engine — Public Scene JSON Schema (`main.scene` v3.3)
 
 A Zeno scene file (`main.scene` or `scenes/*.scene`) is a JSON object with `camera`, `env`, and `nodes`:
 
@@ -101,8 +101,8 @@ A Zeno scene file (`main.scene` or `scenes/*.scene`) is a JSON object with `came
 ## `env` Supported Public Keys & Skybox Presets
 - **`skyMode`**: `"none"`, `"day"` (`"day_clouds"`, `"sunny"`), `"cyber"` (`"cyber_sunset"`, `"neon"`), `"fog"` (`"silent_fog"`, `"mist"`), `"wasteland"` (`"dusk"`, `"sunset"`), `"horror"` (`"blood_moon"`, `"dark"`), `"eclipse"` (`"solar_eclipse"`, `"corona"`)
 - **`qualityPreset3D`**: `"low"`, `"medium"`, `"high"`, `"ultra"`
-- **Lighting & Fog**: `ambientColor` (`"#RRGGBB"`), `ambientR`, `ambientG`, `ambientB`, `fogEnabled`, `fogColor`, `fogStart`, `fogEnd`, `fogMax`, `nearFadeStart`, `nearFadeEnd`, `shadow3D`, `envHdr`, `bakedProbes3D`, `physics3D`, `maxTexRes`
-- **PostFX**: `bloom`, `bloom3D`, `bloomStrength`, `ssao3D`, `ssr3D`, `ssgi3D`, `godRays3D`, `dof`, `dof3D`, `dofBand`, `dofFocusY`, `fxaa3D`, `acesToneMap`, `vignette`, `chromatic`, `cinemaGrade`, `postFilter3D`
+- **Lighting, Wetness & Fog**: `ambientColor` (`"#RRGGBB"`), `ambBotColor`, `ambientR/G/B`, `sunColor`, `sunDirX`, `sunDirY`, `sunDirZ`, `wetness` (`0–1`), `fogEnabled`, `fogColor`, `fogStart`, `fogEnd`, `fogMax`, `heightFog`, `fogDensity`, `nearFadeStart`, `nearFadeEnd`, `shadow3D`, `envHdr`, `bakedProbes3D`, `physics3D`, `maxTexRes`
+- **PostFX & Tone**: `bloom`, `bloom3D`, `bloomStrength`, `ssao3D`, `ssaoStrength`, `ssr3D`, `ssgi3D`, `godRays3D`, `godRaysStrength`, `volLights3D`, `volClouds3D`, `lensFlare3D`, `motionBlur3D`, `dof`, `dof3D`, `dofBand`, `dofFocusY`, `fxaa3D`, `acesToneMap`, `exposure`, `contrast`, `colorTemp`, `autoExposure3D`, `timeOfDay`, `todEnabled`, `vignette`, `chromatic`, `cinemaGrade`, `postFilter3D`
 
 ## Supported Public `nodeType` Values
 | `nodeType` | Purpose | Key Extra Fields |
@@ -139,3 +139,8 @@ A Zeno scene file (`main.scene` or `scenes/*.scene`) is a JSON object with `came
 - **Glow & FX**: `rimGlow` (`0–4`), `rimGlowColor` (`"#RRGGBB"` or `rimR`/`rimG`/`rimB`), `dissolve` (`0–1`), `uvTileX`, `uvTileY`, `uvScrollX`, `uvScrollY`, `lightmapTex`, `lightmapIntensity`
 - **Rigging & Animation**: `attachBone`, `lookAtTarget`, `springBones`, `animSpeed`, `animBlendDur`, `morphWeight0`, `morphWeight1`, `procAnim`
 - **World / Batching**: `instanceGroup`, `destructible`, `aiSoul`, `jointAnchor`, `jointType`, `jointLength`
+
+## Special 3D Visual Naming & Material Conventions
+- **Glowing 3D Area-Light Panels**: Name any `Mesh3D` starting with `LumenPanel_`, `NeonPanel_`, `NeonSign_`, `AreaLight_`, or `LightBox_` (with `rimGlow: 2.8–3.5`, `rimGlowColor: "#RRGGBB"`, `roughnessOverride: 0.05–0.1`) to cast real area light and vivid wet-surface reflections.
+- **Refractive 3D Glass**: Set `a` between `0.15–0.85` with `clearcoat >= 0.3` and `roughnessOverride <= 0.35`.
+- **Standard Project Packaging**: Export full projects as `<ProjectName>/scenes/main.scene` + `<ProjectName>/textures/*.png`, referencing textures by filename only (e.g. `"wet_asphalt_floor.png"`) and inlining node scripts in `"script"`.
