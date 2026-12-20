@@ -1,4 +1,4 @@
-// Zeno Engine Example 04: 3D Multi-Primitive Scene, Explicit boxDepth, Atmosphere & Verified HUD
+// Zeno Engine Example 04: 3D Primitives, Explicit boxDepth, Correct TPP Yaw/Pitch & HUD
 var moveSpeed = 340;
 var hp = 100;
 var isFpp = false;
@@ -6,6 +6,8 @@ var isFpp = false;
 function onReady() {
   self.tag = "player";
   self.boxDepth = 84;
+  self.rotation = -90; // TPP/FPP forward = (cos(rot), sin(rot)): -90 deg faces -Y (north)
+  self.tiltX = -12;    // TPP reads target.tiltX for camera pitch (defaults to -25 if ~0)
 
   Engine.setCameraMode("TPP");
   Engine.setCameraTarget(self);
@@ -53,13 +55,20 @@ function onProcess(dt) {
   if (Engine.isHudButtonJustPressed("cam") || Input.isActionJustPressed("aim")) {
     isFpp = !isFpp;
     Engine.setCameraMode(isFpp ? "FPP" : "TPP");
+    self.tiltX = isFpp ? 0 : -12;
   }
 
+  // Camera-relative 3D movement matching Zeno TPP/FPP basis: fwd=(cos, sin), right=(sin, -cos)
   var joy = Engine.getJoystick();
-  var mx = joy.active ? joy.x : Input.moveX;
-  var my = joy.active ? joy.y : Input.moveY;
-  self.vx = mx * moveSpeed;
-  self.vy = my * moveSpeed;
+  var jx = joy.active ? joy.x : Input.moveX;
+  var jy = joy.active ? joy.y : Input.moveY;
+  var yawRad = self.rotation * Math.PI / 180;
+  var fx = Math.cos(yawRad), fy = Math.sin(yawRad);
+  var rx = Math.sin(yawRad), ry = -Math.cos(yawRad);
+  var fwdIn = -jy; // Stick up (-1) moves forward
+
+  self.vx = (fx * fwdIn + rx * jx) * moveSpeed;
+  self.vy = (fy * fwdIn + ry * jx) * moveSpeed;
   Engine.moveAndSlide(self, dt);
 
   var orb = Engine.findNode("BeaconOrb");
