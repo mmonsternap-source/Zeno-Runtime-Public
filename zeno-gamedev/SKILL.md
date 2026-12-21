@@ -43,3 +43,5 @@ Follow this workflow whenever creating or debugging scripts or scenes for **Zeno
 
 ## Official 3D Reference Project
 - Inspect `examples/B2_Garage_Escape/scenes/main.scene` and `examples/B2_Garage_Escape/textures/` in this repository for a complete 85-node 3D Zeno project demonstrating wet PBR floors, glowing area-light panels, PointLights, touch HUD, and inline scripting.
+
+- FPS/Bodycam (v3.4+): `node.viewmodel = true`, `node.rotX`/`node.rotY`, `Engine.setCameraRoll(deg)`, `Engine.setViewmodelFov(fov)`, `Engine.setPostFX({bodycamFisheye, bodycamGrain, postFilter3D:"bodycam"})`.
