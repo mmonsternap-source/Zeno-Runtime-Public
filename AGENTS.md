@@ -50,3 +50,5 @@ You are assisting a game developer building a 2D, 2.5D, or 3D game in **Zeno Eng
 ## Full 3D Reference Project (`examples/B2_Garage_Escape/`)
 - A complete, playable 85-node 3D FPP project (`examples/B2_Garage_Escape/scenes/main.scene` + 9 textures under `examples/B2_Garage_Escape/textures/`) is included in this repository as the visual and structural benchmark.
 - When creating new 3D Zeno games, match its directory layout (`<ProjectName>/scenes/main.scene` + `textures/*.png`), PBR material richness, glowing area-light panels (`LumenPanel_*` / `NeonPanel_*`), `PointLight` setup, and inline JS script style.
+
+- FPS/Bodycam (v3.4+): `node.viewmodel = true`, `node.rotX`/`node.rotY`, `Engine.setCameraRoll(deg)`, `Engine.setViewmodelFov(fov)`, `Engine.setPostFX({bodycamFisheye, bodycamGrain, postFilter3D:"bodycam"})`.
