@@ -147,3 +147,10 @@ Define any of these functions at top level in a node's script:
 ### Mobile Ads (Optional)
 - `ZeroAds.isReady("reward"|"interstitial")`
 - `ZeroAds.showReward(callback)` / `ZeroAds.showInterstitial(callback)`
+
+
+### FPS Viewmodel, 3D Node Rotation & Bodycam FX (v3.4+)
+- Node properties (read/write on `self` or any `Engine.findNode(...)` proxy): `node.rotX` (degrees), `node.rotY` (degrees), `node.viewmodel` (`true` renders in a depth-cleared anti-clipping weapon pass with `near = 0.8`).
+- `Engine.setCameraRoll(degrees)` — FPP camera roll tilt (`-35..+35` degrees) for bodycam strafe/turn/recoil lean.
+- `Engine.setViewmodelFov(fov)` — Independent FOV (`30..95`, default `58`) for `viewmodel: true` nodes (e.g. `58` hipfire, `46` ADS).
+- `Engine.setPostFX({ enabled, bloom, vignette, chromatic, bodycamFisheye, bodycamGrain, postFilter3D })` — `bodycamFisheye` (`0..1.2`), `bodycamGrain` (`0..1.0`), and `postFilter3D: "bodycam"` enable barrel fisheye lens distortion, curved corner rim, and dynamic film grain.

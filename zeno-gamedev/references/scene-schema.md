@@ -144,3 +144,7 @@ A Zeno scene file (`main.scene` or `scenes/*.scene`) is a JSON object with `came
 - **Glowing 3D Area-Light Panels**: Name any `Mesh3D` starting with `LumenPanel_`, `NeonPanel_`, `NeonSign_`, `AreaLight_`, or `LightBox_` (with `rimGlow: 2.8–3.5`, `rimGlowColor: "#RRGGBB"`, `roughnessOverride: 0.05–0.1`) to cast real area light and vivid wet-surface reflections.
 - **Refractive 3D Glass**: Set `a` between `0.15–0.85` with `clearcoat >= 0.3` and `roughnessOverride <= 0.35`.
 - **Standard Project Packaging**: Export full projects as `<ProjectName>/scenes/main.scene` + `<ProjectName>/textures/*.png`, referencing textures by filename only (e.g. `"wet_asphalt_floor.png"`) and inlining node scripts in `"script"`.
+
+- **FPS Viewmodel & Bodycam (`v3.4+`)**:
+  - In `env`: `bodycamFisheye` (`0.0..1.2`), `bodycamGrain` (`0.0..1.0`), `viewmodelFov` (`30..95`, default `58`), and `postFilter3D: "bodycam"`.
+  - On `Mesh3D` / `Box3D` weapon & hand nodes: set `"viewmodel": true` to exclude from world shadow casters/culling and render in a dedicated depth-cleared near pass (`near = 0.8`) that never clips into walls.
