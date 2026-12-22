@@ -94,8 +94,8 @@ Define any of these functions at top level in a node's script:
 - `Engine.solveIK(ax, ay, tx, ty, l1, l2, bendSign)` / `Engine.registerIK(...)` / `Engine.setIKTarget(...)` / `Engine.removeIK(id)`
 
 ### Touch HUD & Combat VFX
-- `Engine.setupJoystick({ enabled: true, x: 0.18, y: 0.84, radius: 115, floating: true })` / `Engine.getJoystick()` -> `{ x, y, active, mag, angle }`
-- `Engine.addHudButton({ id: "atk", label: "ATK", x: 0.85, y: 0.84, radius: 72, color: "#EF4444", action: "attack", cooldown: 0 })` / `Engine.removeHudButton(id)`
+- `Engine.setupJoystick({ enabled: true, x: 0.18, y: 0.84, radius: 115, floating: true, baseIcon: "", thumbIcon: "", color: "#38BDF8", alpha: 1.0 })` / `Engine.getJoystick()` -> `{ x, y, active, mag, angle }`
+- `Engine.addHudButton({ id: "atk", label: "ATK", x: 0.85, y: 0.84, radius: 72, color: "#EF4444", action: "attack", cooldown: 0, icon: "", alpha: 0.72, shape: "circle|rect|icon", borderColor: "", width: 0, height: 0, iconScale: 0.62 })` / `Engine.removeHudButton(id)` (optional PNG `icon`/`baseIcon`/`thumbIcon` loaded from `textures/`)
 - `Engine.isHudButtonDown(id)` / `Engine.isHudButtonJustPressed(id)`
 - `Engine.startButtonCooldown(id, sec)` / `Engine.getButtonCooldown(id)`
 - `Engine.setHudBar({ id: "hp", label: "HP", value: 100, max: 100, x: 0.04, y: 0.08, w: 0.40, h: 28, color: "#22C55E" })` (**Note**: `x, y, w` are `0..1`, `h` is in **pixels**, `color` is hex!) / `Engine.removeHudBar(id)` / `Engine.clearTouchHud()`
