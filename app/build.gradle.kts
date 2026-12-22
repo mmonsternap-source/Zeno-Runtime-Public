@@ -19,6 +19,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // 禁止 AGP 写入 Git 版本元信息 (META-INF/version-control-info.textproto)
+            vcsInfo {
+                include = false
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -27,7 +31,7 @@ android {
     }
 
     androidResources {
-        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~:!test_assert_define.js:!test_base_module1.mjs:!test_base_module2.mjs:!test_module_import_dynamic.js:!test_polyfill_date.js"
+        ignoreAssetsPattern = "!main.scene.json:!test_assert_define.js:!test_base_module1.mjs:!test_base_module2.mjs:!test_module_import_dynamic.js:!test_polyfill_date.js:!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
     }
 
     compileOptions {
@@ -37,6 +41,12 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+    }
+
+    packaging {
+        resources {
+            excludes += setOf("kotlin-tooling-metadata.json")
+        }
     }
 }
 
@@ -52,6 +62,7 @@ tasks.configureEach {
     if (name.startsWith("merge") && name.endsWith("Assets")) {
         doLast {
             val junk = setOf(
+                "main.scene.json",
                 "test_assert_define.js",
                 "test_base_module1.mjs",
                 "test_base_module2.mjs",
@@ -60,9 +71,8 @@ tasks.configureEach {
             )
             outputs.files.files.forEach { dir ->
                 if (dir.isDirectory) {
-                    junk.forEach { f ->
-                        val target = java.io.File(dir, f)
-                        if (target.isFile) target.delete()
+                    dir.walkTopDown().forEach { f ->
+                        if (f.isFile && f.name in junk) f.delete()
                     }
                 }
             }
